@@ -1,0 +1,29 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node (none here, but be safe)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local data (exported JSON files - 用户私有)
+data/*.json
+!data/README.md
+
+# Local logs
+*.log
+
+# Hermes runtime
+.hermes/

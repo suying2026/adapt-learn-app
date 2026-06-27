@@ -27,3 +27,7 @@ data/*.json
 
 # Hermes runtime
 .hermes/
+
+# Ad-hoc scripts (not part of the project)
+push.sh
+.netrc.template

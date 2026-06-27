@@ -1,6 +1,6 @@
-// quiz-engine.js · 选题 + 评分 + mastery 更新
+// quiz-engine.js · 选题 + 评分 + mastery 更新 + 节奏调整
 
-import { state, recordAnswer, updateChapter, getChapter, getMaterial } from './state.js';
+import { state, recordAnswer, updateChapter, getChapter, getMaterial, setScheduledNext, todayStr, save } from './state.js';
 
 /**
  * 为某个章节选 N 道题
@@ -89,7 +89,62 @@ export function submitAnswer({ materialId, chapterId, question, userAnswer }) {
     difficulty: question.difficulty
   });
 
+  // T5: 推送节奏自适应
+  adjustSchedule({ materialId, chapterId, question, correct, newMastery, oldMastery });
+
+  // T-Analytics: 章节 mastery 历史打点 + 每日聚合
+  state.masteryHistory.push({
+    chapterId, materialId,
+    mastery: newMastery,
+    at: new Date().toISOString()
+  });
+  // 每日 stats
+  const day = todayStr();
+  if (!state.dailyStats[day]) {
+    state.dailyStats[day] = { answered: 0, correct: 0, minutes: 0, chapters: [] };
+  }
+  const ds = state.dailyStats[day];
+  ds.answered += 1;
+  if (correct) ds.correct += 1;
+  if (!ds.chapters.includes(chapterId)) ds.chapters.push(chapterId);
+  // 估算耗时:简单题 1 分钟,中等 2 分钟,难 3 分钟
+  ds.minutes += (question.difficulty || 2);
+  save();
+
   return { correct, masteryDelta: delta, newMastery, oldMastery };
+}
+
+/**
+ * T5 · 推送节奏自适应
+ * 规则:
+ *   答对 + 掌握度上升 → 延后 1-3 天再推(已掌握就别天天推)
+ *   答错 + 掌握度下降 → 明天再推 + 推同类题
+ *   章节通关 (mastery >= 0.8) → 14 天后复习(遗忘曲线 1/14)
+ *   从未学过 → 立即可学(默认值,scheduler 优先推)
+ */
+function adjustSchedule({ materialId, chapterId, question, correct, newMastery, oldMastery }) {
+  // 章节通关 → 长间隔复习
+  if (newMastery >= 0.8) {
+    setScheduledNext(materialId, chapterId, 14);
+    return;
+  }
+  // 答对 + 掌握度上升 → 延后
+  if (correct && newMastery > oldMastery) {
+    // 难题答对 → 2 天(给你消化时间)
+    // 中等答对 → 1 天
+    // 简单答对 → 今天(已经会,马上复习巩固)
+    const diff = question.difficulty || 2;
+    const days = diff === 3 ? 2 : diff === 2 ? 1 : 0;
+    setScheduledNext(materialId, chapterId, days);
+    return;
+  }
+  // 答错 → 明天再推
+  if (!correct) {
+    setScheduledNext(materialId, chapterId, 1);
+    return;
+  }
+  // 其他情况(答对但 mastery 持平)→ 明天
+  setScheduledNext(materialId, chapterId, 1);
 }
 
 /**

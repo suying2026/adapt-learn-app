@@ -149,7 +149,7 @@ const sampleMaterial = {
           difficulty: 1,
           stem: `Constitutional AI(CAI)的核心是"更安全的 RLHF"。`,
           options: [`正确`, `错误`],
-          answer: [`错误`],
+          answer: [`F`],
           explanation: `CAI 跟 RLHF 的关键差异不在"更安全",而在"用机器可读的'宪法'作为评判尺度"——RLHF 是"人评哪个好",CAI 是"模型按宪法自我评判"。`,
           analogy: `把 RLHF 想象成"老板拍脑袋说这个方案好",CAI 是"先写本员工手册,员工照着手册自己 review 自己"——前者靠个人品味,后者靠规则。`,
           tags: [`CAI`, `RLHF`, `基础概念`]
@@ -208,7 +208,7 @@ const sampleMaterial = {
           difficulty: 2,
           stem: `Constitutional AI 的"Constitution"是公开的,任何人都可以查阅。`,
           options: [`正确`, `错误`],
-          answer: [`正确`],
+          answer: [`T`],
           explanation: `Anthropic 公开了 Constitution 的完整内容——这是 CAI 区别于"黑箱对齐"的关键特征。公开带来可审计性,也让外部研究者能识别盲点。`,
           analogy: `像公开法律法规——你不能说"我有个内部规定所以合法",必须拿出明文条款让人能查。`,
           tags: [`CAI`, `透明度`, `治理`]
@@ -389,7 +389,7 @@ AI 像个<strong>记忆力超强的实习生</strong>——查资料、起草初
           difficulty: 2,
           stem: `当 AI 在法律检索中给出"看似正确、其实没找到"的答案时,这叫"幻觉"(Hallucination)。`,
           options: [`正确`, `错误`],
-          answer: [`正确`],
+          answer: [`T`],
           explanation: `AI 幻觉 = 模型生成的内容看起来合理、其实没有真实依据。在法律场景里特别危险——它可能编造一个不存在的判例或法条,律师引用就出大事。`,
           analogy: `像助理信誓旦旦说"我查到 2020 年最高法第 38 号判例说…",你一查根本没有这个案号——这就是幻觉。`,
           tags: [`AI 幻觉`, `风险`]
@@ -416,7 +416,7 @@ AI 像个<strong>记忆力超强的实习生</strong>——查资料、起草初
           difficulty: 1,
           stem: `在律师实务中,使用 AI 出具的法律意见,律师本人仍然承担最终责任。`,
           options: [`正确`, `错误`],
-          answer: [`正确`],
+          answer: [`T`],
           explanation: `AI 是工具,不是责任主体。律师把 AI 出的意见交给客户,如果出错了,担责的是签字的律师,不是 AI 厂商。`,
           analogy: `计算器算错数,责任在用计算器的人,不在计算器厂商。`,
           tags: [`责任归属`, `律师实务`]
@@ -609,7 +609,7 @@ AI 像个<strong>记忆力超强的实习生</strong>——查资料、起草初
           difficulty: 1,
           stem: `Word 文档中的"修订"和"批注"是同一个概念,只是叫法不同。`,
           options: [`正确`, `错误`],
-          answer: [`错误`],
+          answer: [`F`],
           explanation: `修订 = 直接改动原文(可见红/蓝下划线);批注 = 不改原文,只是在旁边加注建议。两者在 Word 里是不同按钮,产生不同效果。`,
           analogy: `批注是"在旁边贴便利贴",修订是"直接在原文划掉重写"——便利贴撕掉原文还在,划掉就真改了。`,
           tags: [`Word 技能`, `修订批注`]

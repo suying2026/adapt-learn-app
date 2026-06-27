@@ -73,12 +73,15 @@ function renderQuestion(view) {
     </div>
 
     <div class="flex-col gap-8 mb-16" id="options">
-      ${q.options.map((opt, i) => `
-        <button class="option-btn" data-opt="${opt.charAt(0)}">${opt}</button>
-      `).join('')}
+      ${q.options.map((opt, i) => {
+        // 判断题用 "T" / "F" 作为内部 key(answer 字段已规范化为 T/F)
+        // 单选/多选用首字母("A"/"B"/"C"/"D")
+        const dataOpt = q.type === 'boolean' ? (i === 0 ? 'T' : 'F') : opt.charAt(0);
+        return `<button class="option-btn" data-opt="${dataOpt}">${opt}</button>`;
+      }).join('')}
     </div>
 
-    ${isMulti ? '<div class="muted mb-16" style="font-size: 12px;">💡 多选题 · 选完后点「提交」</div>' : ''}
+    ${isMulti ? '<div class="muted mb-16" style="font-size: 12px;">💡 多选题 · <strong>再次点击已选选项</strong>提交</div>' : ''}
 
     <div class="flex justify-between">
       <div class="muted mono" style="font-size: 11px;">掌握度 ${mastery.toFixed(0)}%</div>
@@ -92,6 +95,14 @@ function renderQuestion(view) {
     btn.addEventListener('click', () => {
       const opt = btn.dataset.opt;
       if (isMulti) {
+        if (selected.has(opt)) {
+          // 多选题:再次点已选中的项 = "我选完了",触发提交
+          if (selected.size >= 1) {
+            doSubmit(view);
+            return;
+          }
+        }
+        // 普通多选切换
         if (selected.has(opt)) { selected.delete(opt); btn.classList.remove('selected'); }
         else { selected.add(opt); btn.classList.add('selected'); }
       } else {
@@ -201,11 +212,17 @@ function renderSummary(view) {
   // 检查勋章
   const newAchievements = checkAchievements(_session);
 
+  // T8: 遗忘曲线 — 显示下次复习时间
+  const ch = getChapter(_session.materialId, _session.chapterId);
+  const nextReview = ch.scheduledNext ? new Date(ch.scheduledNext) : null;
+  const nextReviewStr = nextReview ? nextReview.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' }) : '—';
+  const daysUntil = nextReview ? Math.max(0, Math.ceil((nextReview - new Date()) / (1000*60*60*24))) : null;
+
   view.innerHTML = `
     <div class="card" style="padding: 40px; text-align: center;">
       <div style="font-size: 64px; margin-bottom: 16px;">${mastery >= 80 ? '🏆' : mastery >= 50 ? '⭐' : '💪'}</div>
       <div class="h1">${mastery >= 80 ? '本章通关!' : mastery >= 50 ? '稳步前进' : '继续努力'}</div>
-      <div class="muted mt-8">${getChapter(_session.materialId, _session.chapterId).title}</div>
+      <div class="muted mt-8">${ch.title}</div>
     </div>
 
     <div class="mt-24" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
@@ -222,6 +239,23 @@ function renderSummary(view) {
         <div class="eyebrow mt-8">用时</div>
       </div>
     </div>
+
+    ${daysUntil !== null ? `
+      <div class="card mt-24" style="background: linear-gradient(135deg, var(--blue-soft) 0%, transparent 100%); border-color: rgba(30,77,114,0.2);">
+        <div class="flex items-center gap-12">
+          <div style="font-size: 28px;">📅</div>
+          <div style="flex: 1;">
+            <div class="h3">下次复习</div>
+            <div class="muted" style="font-size: 12px;">
+              ${mastery >= 80 ? `遗忘曲线保护:通关后 ${daysUntil} 天后自动复习` :
+                mastery >= 50 ? `${daysUntil} 天后再推,巩固所学` :
+                `明天(${nextReviewStr})会再推一次,搭配同类题强化`}
+            </div>
+          </div>
+          <div class="mono" style="font-size: 18px; font-weight: 700; color: var(--blue);">${nextReviewStr}</div>
+        </div>
+      </div>
+    ` : ''}
 
     ${newAchievements.length > 0 ? `
       <div class="card mt-24" style="background: linear-gradient(135deg, var(--amber-soft) 0%, transparent 100%); border-color: rgba(245,158,11,0.3);">

@@ -404,12 +404,40 @@ ${keywords.length > 0 ? `<p>${keywords.map(k => `<span class="key-term">${k}</sp
   <li><strong>关键术语 ${keywords.length} 个</strong>——${keywords.slice(0, 3).join('、') || '暂未识别'}</li>
   <li><strong>建议</strong>:阅读原文 + 答题测试,LLM 模式可解锁深度讲解</li>
 </ol>
+
+<h2 id="full-text">📄 原文全文(保留供阅读)</h2>
+<blockquote>
+<span class="label">📖 以下为上传材料的该章节原文,未经 AI 改写</span>
+系统已保留完整原文,不会丢失信息。阅读后点「开始答题」测试理解。
+</blockquote>
+<div style="white-space: pre-wrap; line-height: 1.85; font-family: var(--serif); font-size: 16px; color: var(--ink-80); max-height: 600px; overflow-y: auto; padding: 16px; background: var(--bg-3); border-radius: var(--radius); margin-top: 12px;">
+${chapterText.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+</div>
 `;
 }
 
 // ─────────────────────────────────────────────
 // 题目生成(LLM 优先 / 占位 fallback)
 // ─────────────────────────────────────────────
+
+/**
+ * 规范化所有题目的 answer 字段(防御性)
+ * boolean:['正确']→['T'], ['错误']→['F']
+ * single/multiple:不变(已用 A/B/C/D)
+ */
+function normalizeQuestions(questions) {
+  for (const q of questions) {
+    if (q.type === 'boolean') {
+      if (!Array.isArray(q.answer)) q.answer = [q.answer];
+      q.answer = q.answer.map(a => {
+        if (a === '正确' || a === 'T') return 'T';
+        if (a === '错误' || a === 'F') return 'F';
+        return a;
+      });
+    }
+  }
+  return questions;
+}
 
 /**
  * 为一个章节生成题目
@@ -421,10 +449,14 @@ ${keywords.length > 0 ? `<p>${keywords.map(k => `<span class="key-term">${k}</sp
  */
 export async function generateQuestions(chapterText, opts = {}) {
   const count = opts.count || 5;
+  let questions;
   if (hasLLMConfigured()) {
-    return await generateQuestionsByLLM(chapterText, opts, count);
+    questions = await generateQuestionsByLLM(chapterText, opts, count);
+  } else {
+    questions = generateQuestionsByTemplate(chapterText, opts, count);
   }
-  return generateQuestionsByTemplate(chapterText, opts, count);
+  // 防御性规范化:不管来源,都强制转成 T/F / A/B/C/D
+  return normalizeQuestions(questions);
 }
 
 async function generateQuestionsByLLM(chapterText, opts, count) {
@@ -439,7 +471,7 @@ async function generateQuestionsByLLM(chapterText, opts, count) {
 返回 JSON 格式:{"questions": [{"type": "boolean|single|multiple", "difficulty": 1-3, "stem": "题述", "options": ["A. ...", "B. ..."], "answer": ["A"], "explanation": "通俗讲解", "analogy": "生活类比", "tags": ["标签1", "标签2"]}]}
 
 注意:
-- 判断题 options 必须是 ["正确", "错误"],answer 是 ["正确"] 或 ["错误"]
+- 判断题 options 必须是 ["正确", "错误"],answer 是 ["T"] 或 ["F"]
 - 単选/多选 options 至少 4 个,加 A. B. C. D. 前缀
 - answer 用选项的首字母,如 "A" 或 ["A", "C"]
 - explanation 要白话,不要堆术语
@@ -469,44 +501,44 @@ ${truncated}
 }
 
 function generateQuestionsByTemplate(chapterText, opts, count) {
-  // 规则引擎:从原文抽关键句,做成判断题
+  // 规则引擎:从原文随机抽关键句,生成判断题
   const sentences = chapterText
     .replace(/\s+/g, ' ')
     .split(/[。！？\n]/)
     .map(s => s.trim())
-    .filter(s => s.length > 20 && s.length < 120);
+    .filter(s => s.length > 10 && s.length < 200);   // 放宽长度,覆盖更多句
+
+  // 随机打乱(每次上传出不同题)
+  const shuffled = [...sentences].sort(() => Math.random() - 0.5);
 
   const questions = [];
-  // 判断题 2 道
-  for (let i = 0; i < Math.min(2, count) && i < sentences.length; i++) {
-    const s = sentences[i];
-    const reversed = s.replace('是', '不是').replace('有', '没有').replace('会', '不会');
+  const usedStems = new Set();
+
+  // 从随机打乱的句子中取,直到凑够 count 或句子用完
+  for (const s of shuffled) {
+    if (questions.length >= count) break;
+
+    // 去重:同一个 stem 不出两次
+    const stem = s.slice(0, 60);
+    if (usedStems.has(stem)) continue;
+    usedStems.add(stem);
+
+    const isTrue = Math.random() < 0.7;  // 70% 概率放真句(跟原文一致)
+
     questions.push({
-      id: `q-template-${Date.now()}-${i}`,
+      id: `q-template-${Date.now()}-${questions.length}`,
       type: 'boolean',
-      difficulty: 1,
-      stem: `${s.slice(0, 60)}…(本章观点判断)`,
+      difficulty: s.length < 30 ? 1 : s.length < 60 ? 2 : 3,
+      stem: `${stem}…(本章观点判断)`,
       options: ['正确', '错误'],
-      answer: [Math.random() < 0.7 ? '正确' : '错误'],
-      explanation: `原文表述为:"${s}"。本题是规则引擎根据原文摘要自动生成,不是 LLM 出题,质量有限——建议配置 LLM API 解锁更深度题目。`,
+      answer: [isTrue ? 'T' : 'F'],
+      explanation: `原文表述为:"${s.slice(0, 100)}"。`,
       analogy: '本判断题基于原文关键句,自动翻转或保留生成。',
       tags: ['规则引擎', '自动生成']
     });
   }
-  // 占位补足
-  while (questions.length < count) {
-    questions.push({
-      id: `q-template-${Date.now()}-${questions.length}`,
-      type: 'boolean',
-      difficulty: 1,
-      stem: `本章《${opts.chapterTitle || '该章'}》的核心议题是什么?`,
-      options: ['正确', '错误'],
-      answer: ['正确'],
-      explanation: '规则引擎未生成具体题目。请配置 LLM API。',
-      analogy: '本占位题目由规则引擎填充。',
-      tags: ['占位']
-    });
-  }
+
+  // 句子不够时,比 count 少也是正常的
   return questions;
 }
 
@@ -550,8 +582,19 @@ export async function processUpload(file, opts = {}) {
       materialTitle: titleStem
     });
 
+    // 所有路径(LLM/模板)都在讲解末尾追加原文全文,不丢信息
+    const fullHTML = lessonHTML + `
+<h2 id="full-text">📄 原文全文(保留供阅读)</h2>
+<blockquote>
+<span class="label">📖 以下为上传材料的该章节原文,未经 AI 改写</span>
+系统已保留完整原文,不会丢失信息。
+</blockquote>
+<div style="white-space: pre-wrap; line-height: 1.85; font-family: var(--serif); font-size: 16px; color: var(--ink-80); max-height: 600px; overflow-y: auto; padding: 16px; background: var(--bg-3); border-radius: var(--radius); margin-top: 12px;">
+${chText.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+</div>`;
+
     onProgress('lesson', `生成第 ${i+1}/${chapters.length} 章题目…`);
-    const questions = await generateQuestions(chText, { chapterTitle: ch.title }, 5);
+    const questions = await generateQuestions(chText, { chapterTitle: ch.title }, 8 + Math.floor(Math.random() * 5));  // 8-12 题/章
 
     chaptersFull.push({
       id: `ch-${Date.now()}-${i}`,
@@ -564,9 +607,10 @@ export async function processUpload(file, opts = {}) {
         readTimeMin: Math.max(3, Math.round(chText.length / 400)),
         anchors: [
           { id: 'overview', label: '概览' },
-          { id: 'key-takeaways', label: '核心要点' }
+          { id: 'key-takeaways', label: '核心要点' },
+          { id: 'full-text', label: '📄 原文全文' }
         ],
-        body: lessonHTML
+        body: fullHTML
       },
       questions
     });

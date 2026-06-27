@@ -58,6 +58,7 @@ export default function render(view, params = {}) {
           ${lesson.anchors.map(a => `
             <a class="lesson-anchor" data-anchor="${a.id}">${a.label}</a>
           `).join('')}
+          ${lesson._weakness ? '<a class="lesson-anchor" data-anchor="weakness-review" style="color: var(--red);">📌 你的薄弱点</a>' : ''}
         </nav>
       </aside>
 
@@ -66,13 +67,18 @@ export default function render(view, params = {}) {
         <div class="eyebrow mb-8">第 ${chIdx+1} 章 · 共 ${material.chapters.length} 章</div>
         <div class="h1" style="font-size: 30px; margin-bottom: 16px;">${chapter.title}</div>
         <div class="muted mb-24" style="font-size: 13px; line-height: 1.7;">${chapter.summary || ''}</div>
-        <div id="lesson-body-content">${lesson.body}</div>
+        <div id="lesson-body-content">${lesson.body}${
+          lesson._weakness
+            ? `\n<hr style="border: none; border-top: 1px dashed var(--line-2); margin: 32px 0;">\n<div class="lesson-weakness">${lesson._weakness}</div>`
+            : ''
+        }</div>
 
         <div class="mt-32" style="display: flex; gap: 12px; flex-wrap: wrap; padding-top: 24px; border-top: 1px solid var(--line);">
           <span class="chip chip-accent">掌握度 ${(mastery*100).toFixed(0)}%</span>
           <span class="chip">${questionCount} 道题</span>
           ${questionCount === 0 ? '<span class="chip chip-amber">⚠ 本章暂无题目</span>' : ''}
           <span class="chip">已读 ${readPct.toFixed(0)}%</span>
+          ${lesson._weakness ? '<span class="chip chip-red">📌 有薄弱点</span>' : ''}
         </div>
 
         <div class="mt-16 lesson-cta">

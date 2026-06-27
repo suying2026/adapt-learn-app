@@ -83,9 +83,10 @@ export default function render(view) {
 }
 
 function renderUnitCard(item) {
-  const { material, chapter } = item;
+  const { material, chapter, estMinutes, reason } = item;
   const mastery = chapter.masteryScore || 0;
-  const minutes = Math.max(5, Math.round(15 * (1 - mastery)));
+  // T6: 使用 scheduler 给的 estMinutes(已根据 mastery + 错题数算好)
+  const minutes = estMinutes || Math.max(5, Math.round(15 * (1 - mastery)));
   const status = mastery >= 0.8 ? '已通关 · 复习巩固' :
                  mastery > 0 ? `进行中 · ${(mastery*100).toFixed(0)}%` :
                  '未开始';
@@ -93,13 +94,22 @@ function renderUnitCard(item) {
                       mastery > 0 ? 'var(--amber)' :
                       'var(--ink-60)';
 
+  // T5: 下次复习时间
+  const nextReview = chapter.scheduledNext ? new Date(chapter.scheduledNext) : null;
+  const isDue = nextReview && nextReview <= new Date();
+  const isFuture = nextReview && nextReview > new Date();
+  const nextStr = nextReview ? nextReview.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) : '';
+  const daysFromNow = nextReview ? Math.round((nextReview - new Date()) / (1000*60*60*24)) : null;
+
   return `
     <div class="card card-hover">
       <div class="flex items-start gap-16">
         <div style="flex: 1; min-width: 0;">
           <div class="eyebrow mb-8">${material.title}</div>
           <div class="h2" style="font-size: 18px;">${chapter.title}</div>
-          <div class="muted mt-8" style="font-size: 12px; line-height: 1.5;">${chapter.summary || ''}</div>
+          <div class="muted mt-8" style="font-size: 12px; line-height: 1.5;">${reason || chapter.summary || ''}</div>
+          ${isFuture ? `<div class="chip mt-8" style="font-size: 10px; background: var(--bg-3); color: var(--ink-60);">📅 ${daysFromNow} 天后再推(${nextStr})</div>` : ''}
+          ${isDue ? `<div class="chip mt-8 chip-amber" style="font-size: 10px;">📅 已到期(今天)</div>` : ''}
         </div>
         <div style="text-align: right; min-width: 90px;">
           <div class="mono" style="font-size: 18px; font-weight: 700;">${minutes}<span style="font-size: 11px; color: var(--ink-40);"> min</span></div>

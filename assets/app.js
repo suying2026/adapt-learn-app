@@ -11,6 +11,7 @@ const views = {
   library:   () => import('../pages/library.js'),
   upload:    () => import('../pages/upload.js'),
   settings:  () => import('../pages/settings.js'),
+  analytics: () => import('../pages/analytics.js'),
 };
 
 // 路由元信息(nav 顺序、icon 等)
